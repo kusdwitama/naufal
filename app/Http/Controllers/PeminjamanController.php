@@ -5,13 +5,15 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Peminjaman; 
-use Carbon\Carbon; // Digunakan untuk perhitungan tanggal
+use Carbon\Carbon; 
 
 class PeminjamanController extends Controller
 {
-    /**
-     * Menyimpan pengajuan Barang Fakultas.
-     */
+
+    const STATUS_MENUNGGU = 'menunggu persetujuan';
+    const STATUS_DISETUJUI = 'disetujui';
+    const STATUS_DITOLAK = 'ditolak';
+
     public function storeBarangFakultas(Request $request)
     {
         $request->validate([
@@ -36,15 +38,12 @@ class PeminjamanController extends Controller
                 'nim' => $request->nim,
                 'barang' => $request->barang_dipinjam,
             ],
-            'status' => 'Menunggu Persetujuan',
+            'status' => self::STATUS_MENUNGGU,
         ]);
 
         return redirect()->route('dashboard')->with('success', 'Pengajuan barang fakultas berhasil diajukan!');
     }
     
-    /**
-     * Menyimpan pengajuan Peminjaman Kelas.
-     */
     public function storeKelas(Request $request)
     {
         $request->validate([
@@ -70,15 +69,12 @@ class PeminjamanController extends Controller
                 'kapasitas' => $request->kapasitas_kelas,
                 'tujuan' => $request->tujuan,
             ],
-            'status' => 'Menunggu Persetujuan',
+            'status' => self::STATUS_MENUNGGU,
         ]);
 
         return redirect()->route('dashboard')->with('success', 'Pengajuan kelas berhasil diajukan!');
     }
     
-    /**
-     * Menyimpan pengajuan Barang Universitas.
-     */
     public function storeBarangUniversitas(Request $request)
     {
         $request->validate([
@@ -103,15 +99,13 @@ class PeminjamanController extends Controller
                 'nim' => $request->nim,
                 'barang' => $request->barang_dipinjam,
             ],
-            'status' => 'Menunggu Persetujuan',
+            'status' => self::STATUS_MENUNGGU,
         ]);
 
         return redirect()->route('dashboard')->with('success', 'Pengajuan barang universitas berhasil diajukan!');
     }
     
-    /**
-     * Menyimpan pengajuan Armada Universitas.
-     */
+
     public function storeArmada(Request $request)
     {
         $request->validate([
@@ -130,10 +124,6 @@ class PeminjamanController extends Controller
         $tglSelesai = Carbon::parse($request->tanggal_selesai);
         $jumlahHari = $tglMulai->diffInDays($tglSelesai) + 1;
         
-        // Asumsi nilai armada_dipinjam adalah harga per hari (misal 1500000)
-        $armadaNama = ''; // Anda mungkin perlu mendapatkan nama armada dari DB berdasarkan harga, tapi untuk saat ini anggap ini adalah nama yang dipinjam.
-        // Anda bisa tambahkan input hidden di form armada untuk nama armadanya juga, misalnya input name="armada_nama"
-
         $deskripsi = 'Armada (Total Biaya: Rp ' . number_format($request->biaya_total, 0, ',', '.') . ' / ' . $jumlahHari . ' hari)';
 
         Peminjaman::create([
@@ -149,28 +139,51 @@ class PeminjamanController extends Controller
                 'biaya_total' => $request->biaya_total,
                 'jumlah_hari' => $jumlahHari,
             ],
-            'status' => 'Menunggu Persetujuan',
+            'status' => self::STATUS_MENUNGGU,
         ]);
 
         return redirect()->route('dashboard')->with('success', 'Pengajuan armada berhasil diajukan!');
     }
 
-    /**
-     * Membatalkan (Menghapus) pengajuan oleh user.
-     */
     public function destroy(Peminjaman $peminjaman)
     {
-        // Pastikan user adalah pemilik dan statusnya masih 'Menunggu Persetujuan'
+
         if ($peminjaman->user_id !== Auth::id()) {
             return back()->with('error', 'Anda tidak memiliki izin untuk membatalkan pengajuan ini.');
         }
         
-        if ($peminjaman->status !== 'Menunggu Persetujuan') {
+        if ($peminjaman->status !== self::STATUS_MENUNGGU) {
              return back()->with('error', 'Pengajuan tidak dapat dibatalkan karena statusnya sudah ' . $peminjaman->status . '.');
         }
 
         $peminjaman->delete();
         
         return back()->with('success', 'Pengajuan berhasil dibatalkan.');
+    }
+
+    /**
+     * !!! TAMBAHAN: Mengubah status peminjaman oleh Admin.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  int  $id
+     * @return \Illuminate\Http\Response
+     */
+    public function updateStatus(Request $request, $id)
+    {
+
+        if (!auth()->check() || !auth()->user()->isAdmin()) {
+            return redirect('/dashboard')->with('error', 'Akses ditolak. Anda bukan Administrator.');
+        }
+
+        $peminjaman = Peminjaman::findOrFail($id);
+
+        $request->validate([
+            'status' => 'required|in:' . self::STATUS_MENUNGGU . ',' . self::STATUS_DISETUJUI . ',' . self::STATUS_DITOLAK,
+        ]);
+
+        $peminjaman->status = $request->input('status');
+        $peminjaman->save();
+
+        return redirect()->route('dashboard')->with('success', 'Status peminjaman #' . $peminjaman->id . ' berhasil diubah menjadi ' . $peminjaman->status);
     }
 }

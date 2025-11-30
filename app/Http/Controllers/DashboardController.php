@@ -4,32 +4,39 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\Peminjaman; // Pastikan model Peminjaman sudah diimport
+use App\Models\Peminjaman; 
 
 class DashboardController extends Controller
 {
-    /**
-     * Menampilkan dashboard dengan histori peminjaman user.
-     */
+
     public function index()
     {
-        // Pastikan user sudah login
         if (!Auth::check()) {
-            // Ini seharusnya tidak terjadi jika middleware('auth') bekerja, tapi baik untuk pencegahan.
             return redirect()->route('login'); 
         }
 
-        $userId = Auth::id();
+        $user = Auth::user();
 
-        // Ambil histori peminjaman user yang sedang login
-        // Ambil kolom yang kita butuhkan: tanggal_pinjam, tanggal_kembali, deskripsi_singkat, status
-        $historiPeminjaman = Peminjaman::where('user_id', $userId)
-                                     ->orderBy('created_at', 'desc')
-                                     ->get();
+        if ($user->isAdmin()) {
 
-        // Kirim histori tersebut ke view dashboard
-        return view('dashboard', [
-            'historiPeminjaman' => $historiPeminjaman
-        ]);
+            $pendingPeminjamans = Peminjaman::whereIn('status', ['pending', 'menunggu persetujuan'])
+                                             ->orderBy('created_at', 'desc')
+                                             ->get();
+
+            $historyPeminjamans = Peminjaman::orderBy('created_at', 'desc')->get();
+
+            return view('admin.dashboard', compact('pendingPeminjamans', 'historyPeminjamans'));
+
+        } else {
+            $userId = Auth::id();
+
+            $historiPeminjaman = Peminjaman::where('user_id', $userId)
+                                           ->orderBy('created_at', 'desc')
+                                           ->get();
+
+            return view('dashboard', [
+                'historiPeminjaman' => $historiPeminjaman
+            ]);
+        }
     }
 }

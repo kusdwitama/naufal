@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController; 
+use App\Http\Controllers\PeminjamanController; // Import Controller Peminjaman
 
 /*
 |--------------------------------------------------------------------------
@@ -28,49 +29,72 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 /*
 |--------------------------------------------------------------------------
-| DASHBOARD (Diperbaiki)
+| ROUTES TERLINDUNG (MEMBUTUHKAN LOGIN)
 |--------------------------------------------------------------------------
 */
-// Mengganti closure dengan DashboardController::index dan menambahkan nama 'dashboard'
-Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->middleware('auth')
-    ->name('dashboard'); 
+Route::middleware(['auth'])->group(function () {
+    
+    /*
+    |----------------------------------------------------------------------
+    | DASHBOARD (User & Admin)
+    |----------------------------------------------------------------------
+    */
+    // DashboardController@index akan secara otomatis memisahkan tampilan 
+    // antara user biasa dan admin.
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard'); 
 
-/*
-|--------------------------------------------------------------------------
-| PEMINJAMAN
-|--------------------------------------------------------------------------
-*/
+    /*
+    |----------------------------------------------------------------------
+    | PEMINJAMAN (User)
+    |----------------------------------------------------------------------
+    */
+    // Peminjaman Barang Fakultas
+    Route::get('/pengajuan/barang-fakultas', function () {
+        return view('pengajuansuratbarangfakultas');
+    })->name('pengajuan.barangfakultas');
 
-// Peminjaman Barang Fakultas
-Route::get('/pengajuan/barang-fakultas', function () {
-    return view('pengajuansuratbarangfakultas');
-})->name('pengajuan.barangfakultas')->middleware('auth');
+    Route::post('/proses-pengajuan-fakultas', [PeminjamanController::class, 'storeBarangFakultas'])->name('proses.barangfakultas');
 
-Route::post('/proses-pengajuan-fakultas', [App\Http\Controllers\PeminjamanController::class, 'storeBarangFakultas'])->name('proses.barangfakultas')->middleware('auth');
+    // Peminjaman Kelas
+    Route::get('/pengajuan/kelas', function () {
+        return view('pengajuansuratpeminjamankelas');
+    })->name('pengajuan.kelas');
 
-// Peminjaman Kelas
-Route::get('/pengajuan/kelas', function () {
-    return view('pengajuansuratpeminjamankelas');
-})->name('pengajuan.kelas')->middleware('auth');
+    Route::post('/proses-pengajuan-kelas', [PeminjamanController::class, 'storeKelas'])->name('proses.kelas');
 
-Route::post('/proses-pengajuan-kelas', [App\Http\Controllers\PeminjamanController::class, 'storeKelas'])->name('proses.kelas')->middleware('auth');
+    // Barang Universitas
+    Route::get('/pengajuan/barang-universitas', function () {
+        return view('pengajuansuratbaranguniversitas');
+    })->name('pengajuan.baranguniversitas');
 
-// Barang Universitas
-Route::get('/pengajuan/barang-universitas', function () {
-    return view('pengajuansuratbaranguniversitas');
-})->name('pengajuan.baranguniversitas')->middleware('auth');
+    Route::post('/proses-pengajuan-universitas', [PeminjamanController::class, 'storeBarangUniversitas'])->name('proses.baranguniversitas');
 
-Route::post('/proses-pengajuan-universitas', [App\Http\Controllers\PeminjamanController::class, 'storeBarangUniversitas'])->name('proses.baranguniversitas')->middleware('auth');
+    // Armada Universitas
+    Route::get('/pengajuan/armada-universitas', function () {
+        return view('pengajuansuratarmadauniversitas');
+    })->name('pengajuan.armadauniversitas');
 
-// Armada Universitas
-Route::get('/pengajuan/armada-universitas', function () {
-    return view('pengajuansuratarmadauniversitas');
-})->name('pengajuan.armadauniversitas')->middleware('auth');
+    Route::post('/proses-pengajuan-armada', [PeminjamanController::class, 'storeArmada'])->name('proses.armada');
 
-Route::post('/proses-pengajuan-armada', [App\Http\Controllers\PeminjamanController::class, 'storeArmada'])->name('proses.armada')->middleware('auth');
+    // Route untuk Membatalkan Peminjaman (Opsional tapi penting untuk CRUD)
+    Route::delete('/peminjaman/{peminjaman}', [PeminjamanController::class, 'destroy'])
+        ->name('peminjaman.destroy');
 
-// Route untuk Membatalkan Peminjaman (Opsional tapi penting untuk CRUD)
-Route::delete('/peminjaman/{peminjaman}', [App\Http\Controllers\PeminjamanController::class, 'destroy'])
-    ->name('peminjaman.destroy')
-    ->middleware('auth');
+
+    /*
+    |----------------------------------------------------------------------
+    | !!! ADMIN AREA !!!
+    |----------------------------------------------------------------------
+    | Route di sini hanya bisa diakses oleh user dengan role 'admin'.
+    */
+    Route::middleware(['admin'])->prefix('admin')->name('admin.')->group(function () {
+        
+        // Admin Dashboard sudah ditangani oleh /dashboard di atas, 
+        // tapi kita bisa tambahkan route history admin secara terpisah jika perlu.
+
+        // Route untuk mengubah status peminjaman (Digunakan oleh Admin)
+        Route::post('/peminjaman/{id}/status', [PeminjamanController::class, 'updateStatus'])
+            ->name('peminjaman.updateStatus');
+            
+    });
+});
